@@ -1612,6 +1612,13 @@ const Wallet = () => {
         <div className="wallet-balance">
           <span>Баланс {isDemo && '(демо)'}</span>
           <strong>{user?.balance?.toFixed(2)} ₽</strong>
+          {!isDemo && (user?.deposit_balance > 0 || user?.promo_balance > 0) && (
+            <div style={{fontSize: '12px', color: '#9ca3af', marginTop: '5px'}}>
+              {user?.deposit_balance > 0 && <span style={{marginRight: '10px'}}>💵 Депозит: {user.deposit_balance?.toFixed(2)}₽</span>}
+              {user?.promo_balance > 0 && <span style={{color: '#fbbf24'}}>🎁 Бонус: {user.promo_balance?.toFixed(2)}₽</span>}
+              {user?.wager > 0 && <div style={{color: '#ef4444', marginTop: '3px'}}>⚠️ Вейджер: {user.wager?.toFixed(2)}₽</div>}
+            </div>
+          )}
         </div>
 
         <div className="wallet-tabs">

@@ -1416,14 +1416,14 @@ async def tower_step(request: Request, user: dict = Depends(get_current_user), _
     bombs_in_row = game["bombs"][str(next_row)]
     
     # RTP determines if player wins this step
-    # Use step-based formula for fair multi-step RTP
+    # Use step-based formula for fair multi-step RTP with bank modifier
     if user.get("is_youtuber"):
         hit_bomb = False  # YouTubers always safe
     elif potential_win > bank:
         hit_bomb = True  # Bank protection
     else:
-        # Use step-based RTP for correct long-term returns
-        hit_bomb = not should_player_win_step(rtp, user, multiplier, next_row, "tower")
+        # Use step-based RTP for correct long-term returns with bank consideration
+        hit_bomb = not should_player_win_step(rtp, user, multiplier, next_row, "tower", bank, game["bet"])
     
     # Adjust bomb positions based on result
     if hit_bomb:

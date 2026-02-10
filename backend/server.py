@@ -258,6 +258,7 @@ async def get_settings():
             "dice_rtp": 97, "mines_rtp": 97, "bubbles_rtp": 97, "tower_rtp": 97, 
             "crash_rtp": 97, "x100_rtp": 97, "keno_rtp": 97,
             "dice_bank": 10000, "mines_bank": 10000, "bubbles_bank": 10000, "tower_bank": 10000,
+            "crash_bank": 10000, "x100_bank": 10000, "keno_bank": 10000,
             # RTP tracking statistics
             "dice_total_bets": 0, "dice_total_wins": 0,
             "mines_total_bets": 0, "mines_total_wins": 0,

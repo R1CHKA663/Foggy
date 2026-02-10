@@ -4543,15 +4543,39 @@ async def create_withdraw(request: Request, user: dict = Depends(get_current_use
     if remaining > 0 and withdrawable_info["from_promo"] > 0:
         deducted_promo = min(remaining, withdrawable_info["from_promo"])
     
+    # If user withdrew any promo balance, zero out the entire remaining promo balance
+    # This ensures bonus money is cleared after 300₽ limit withdrawal
+    should_zero_promo = deducted_promo > 0
+    
     # Update balances
-    await db.users.update_one(
-        {"id": user["id"]},
-        {"$inc": {
-            "deposit_balance": -deducted_deposit if deducted_deposit > 0 else 0,
-            "promo_balance": -deducted_promo if deducted_promo > 0 else 0,
-            "balance": -(deducted_deposit + deducted_promo)  # Also update old balance field
-        }}
-    )
+    if should_zero_promo:
+        # Get current promo balance to calculate how much to deduct
+        current_user = await db.users.find_one({"id": user["id"]}, {"_id": 0, "promo_balance": 1})
+        full_promo_balance = current_user.get("promo_balance", 0) if current_user else 0
+        
+        await db.users.update_one(
+            {"id": user["id"]},
+            {
+                "$inc": {
+                    "deposit_balance": -deducted_deposit if deducted_deposit > 0 else 0,
+                    "balance": -(deducted_deposit + full_promo_balance)  # Deduct full promo
+                },
+                "$set": {
+                    "promo_balance": 0,  # Zero out entire promo balance
+                    "wager": 0  # Also clear wager since promo is gone
+                }
+            }
+        )
+        logging.info(f"Zeroed promo balance for user {user['id']}: promo was {full_promo_balance}, deducted {deducted_promo}")
+    else:
+        await db.users.update_one(
+            {"id": user["id"]},
+            {"$inc": {
+                "deposit_balance": -deducted_deposit if deducted_deposit > 0 else 0,
+                "promo_balance": -deducted_promo if deducted_promo > 0 else 0,
+                "balance": -(deducted_deposit + deducted_promo)
+            }}
+        )
     
     # Create withdraw record with bank/crypto details
     withdraw = {

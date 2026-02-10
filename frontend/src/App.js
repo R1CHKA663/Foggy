@@ -66,7 +66,7 @@ const Header = () => {
           <Link to="/mines" className="nav-link" data-testid="nav-mines">Mines</Link>
           <Link to="/dice" className="nav-link" data-testid="nav-dice">Dice</Link>
           <Link to="/tower" className="nav-link" data-testid="nav-tower">Tower</Link>
-          <Link to="/slots" className="nav-link" data-testid="nav-slots" style={{color: '#f59e0b'}}>🎰 Слоты</Link>
+          {/* Слоты отключены */}
           {user && <Link to="/bonus" className="nav-link" data-testid="nav-bonus">Бонусы</Link>}
           {user && <Link to="/ref" className="nav-link" data-testid="nav-ref">Партнёрка</Link>}
           <a href="https://t.me/easymoneycaspro" target="_blank" rel="noopener noreferrer" className="nav-link tg-link" data-testid="nav-telegram">

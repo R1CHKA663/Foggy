@@ -1028,7 +1028,7 @@ async def mines_press(request: Request, user: dict = Depends(get_current_user), 
     potential_win = round_money(game["bet"] * current_coeff)
     
     # RTP determines if player wins this click
-    # Use step-based formula for fair multi-step RTP
+    # Use step-based formula for fair multi-step RTP with bank modifier
     bank = settings.get("mines_bank", 10000)
     
     if user.get("is_youtuber"):
@@ -1036,8 +1036,8 @@ async def mines_press(request: Request, user: dict = Depends(get_current_user), 
     elif potential_win > bank:
         hit_mine = True  # Bank protection
     else:
-        # Use step-based RTP for correct long-term returns
-        hit_mine = not should_player_win_step(rtp, user, current_coeff, current_step, "mines")
+        # Use step-based RTP for correct long-term returns with bank consideration
+        hit_mine = not should_player_win_step(rtp, user, current_coeff, current_step, "mines", bank, game["bet"])
     
     # Adjust mines positions based on result
     if hit_mine:

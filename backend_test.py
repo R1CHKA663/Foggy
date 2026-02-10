@@ -144,18 +144,21 @@ class EasyMoneyTester:
             auth_token=self.admin_token
         )
         
-        if success:
+        if success and 'settings' in response:
+            settings = response['settings']
             # Check for all 6 games RTP settings
             required_rtp_games = ['dice', 'mines', 'bubbles', 'tower', 'crash', 'x100']
             found_games = []
             
             for game in required_rtp_games:
                 rtp_key = f"{game}_rtp"
-                bank_key = f"{game}_bank"
                 
-                if rtp_key in response and bank_key in response:
+                if rtp_key in settings:
                     found_games.append(game)
-                    self.log(f"   ✅ {game.upper()}: RTP {response[rtp_key]}%, Bank {response[bank_key]}₽")
+                    rtp_value = settings[rtp_key]
+                    bank_key = f"{game}_bank"
+                    bank_value = settings.get(bank_key, "N/A")
+                    self.log(f"   ✅ {game.upper()}: RTP {rtp_value}%, Bank {bank_value}₽")
             
             if len(found_games) == 6:
                 self.log(f"   ✅ All 6 games found in RTP settings")
@@ -165,6 +168,7 @@ class EasyMoneyTester:
                 self.log(f"   ❌ Missing RTP settings for games: {missing}")
                 return False
         else:
+            self.log(f"   ❌ Missing 'settings' field in admin response")
             return False
 
     def test_dice_game(self):

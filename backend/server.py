@@ -702,14 +702,14 @@ def should_player_win(rtp: float, user: dict, multiplier: float = 2.0, game: str
     
     # Криптографически безопасный рандом для честности
     return get_secure_random() < final_win_chance
-    
-    # Проверяем выигрыш с криптографически безопасным random
-    return get_secure_random() < final_win_chance
 
 def should_player_win_step(rtp: float, user: dict, multiplier: float, step: int = 1, game: str = "default", bank: float = 10000, bet: float = 0) -> bool:
     """
     RTP для многоступенчатых игр (Mines, Tower).
-    Улучшенная формула с учётом банка для корректного RTP на короткой дистанции.
+    
+    Адаптивный алгоритм для КОРОТКОЙ и ДЛИННОЙ дистанции:
+    - Длинная: формула корня N-й степени гарантирует корректный RTP
+    - Короткая: модификатор банка защищает от больших выигрышей
     
     Формула: step_chance = ((RTP / 100) / multiplier) ^ (1 / step) * bank_modifier
     """
@@ -723,36 +723,35 @@ def should_player_win_step(rtp: float, user: dict, multiplier: float, step: int 
         if get_secure_randint(1, 100) <= drain_chance:
             return False
     
-    # Базовый шанс для всей игры
+    # === ДЛИННАЯ ДИСТАНЦИЯ: Корень N-й степени ===
+    # Если игрок пройдёт все step шагов, общий шанс = base_chance
     base_chance = (rtp / 100) / multiplier
     
-    # Корень N-й степени для текущего шага
     if step > 1:
         step_chance = base_chance ** (1 / step)
     else:
         step_chance = base_chance
     
-    # Модификатор банка для короткой дистанции
+    # === КОРОТКАЯ ДИСТАНЦИЯ: Модификатор банка ===
     potential_win = bet * multiplier if bet > 0 else 0
+    bank_modifier = 1.0
     
     if bank > 0 and potential_win > 0:
         risk_ratio = potential_win / bank
         
-        if risk_ratio > 0.3:  # Большой выигрыш относительно банка
-            bank_modifier = max(0.2, 1 - risk_ratio * 1.5)
-        elif risk_ratio > 0.1:  # Средний выигрыш
-            bank_modifier = max(0.6, 1 - risk_ratio * 0.8)
-        elif bank > 50000:  # Высокий банк
-            bank_modifier = min(1.15, 1 + (bank - 50000) / 150000 * 0.15)
-        else:
-            bank_modifier = 1.0
-    else:
-        bank_modifier = 1.0
+        if risk_ratio > 0.4:
+            bank_modifier = max(0.25, 1 - risk_ratio * 1.3)
+        elif risk_ratio > 0.2:
+            bank_modifier = max(0.5, 1 - risk_ratio * 0.9)
+        elif risk_ratio > 0.1:
+            bank_modifier = max(0.75, 1 - risk_ratio * 0.5)
+        elif bank > 50000:
+            bank_modifier = min(1.12, 1 + (bank - 50000) / 200000 * 0.12)
     
     step_chance = step_chance * bank_modifier
     
-    # Минимум 5% шанс, максимум 95%
-    step_chance = max(0.05, min(0.95, step_chance))
+    # Минимум 8% шанс, максимум 95%
+    step_chance = max(0.08, min(0.95, step_chance))
     
     return get_secure_random() < step_chance
 

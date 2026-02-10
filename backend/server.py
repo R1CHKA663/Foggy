@@ -291,23 +291,28 @@ async def expire_old_payments():
             logging.error(f"Error expiring payments: {e}")
         await asyncio.sleep(60)  # Check every minute
 
-async def check_user_has_deposit_this_month(user_id: str) -> bool:
-    """Check if user has at least one completed deposit in the current month or has manual deposit flag"""
+async def check_user_has_deposit_this_week(user_id: str) -> bool:
+    """Check if user has at least one completed deposit in the last 7 days or has manual deposit flag"""
     # First check if user has manual deposit flag (admin deposits skip this check)
     user = await db.users.find_one({"id": user_id}, {"_id": 0, "has_manual_deposit": 1})
     if user and user.get("has_manual_deposit"):
         return True
     
     now = datetime.now(timezone.utc)
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    week_ago = now - timedelta(days=7)
     
     deposit = await db.payments.find_one({
         "user_id": user_id,
         "status": "completed",
-        "created_at": {"$gte": month_start.isoformat()}
+        "created_at": {"$gte": week_ago.isoformat()}
     })
     
     return deposit is not None
+
+# Alias for backwards compatibility
+async def check_user_has_deposit_this_month(user_id: str) -> bool:
+    """Alias - now checks weekly instead of monthly"""
+    return await check_user_has_deposit_this_week(user_id)
 
 async def update_bank(game: str, status: str, amount: float, user: dict):
     if user.get("is_youtuber"):

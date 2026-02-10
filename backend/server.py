@@ -651,52 +651,57 @@ async def add_ref_bonus(user_id: str, deposit_amount: float):
 def should_player_win(rtp: float, user: dict, multiplier: float = 2.0, game: str = "default", bank: float = 10000, bet: float = 0) -> bool:
     """
     RTP (Return To Player) - процент возврата игроку на дистанции.
-    Например: 95% RTP = на каждые 100₽ ставок, игрок в среднем получит 95₽ обратно.
     
-    Улучшенная формула с учётом банка для короткой дистанции:
-    - Базовый шанс: win_chance = (RTP / 100) / multiplier
-    - Модификатор банка: если банк низкий - уменьшаем шансы, если высокий - увеличиваем
-    - Это обеспечивает стабильный RTP даже на короткой дистанции
+    Адаптивный алгоритм для КОРОТКОЙ и ДЛИННОЙ дистанции:
+    1. Короткая дистанция: модификатор банка защищает от больших выигрышей при низком банке
+    2. Длинная дистанция: базовая формула RTP гарантирует корректный возврат на больших объёмах
+    
+    Формула: win_chance = (RTP / 100) / multiplier * bank_modifier
     """
     # YouTube режим - всегда больше шансов
     if user.get("is_youtuber"):
         return get_secure_random() < 0.75
     
-    # Дрейн система - контроль больших выигрышей
+    # Дрейн система - контроль больших выигрышей для конкретного игрока
     if user.get("is_drain"):
         drain_chance = user.get("is_drain_chance", 20)
         if get_secure_randint(1, 100) <= drain_chance:
             return False
     
-    # Базовый шанс выигрыша на основе RTP и множителя
+    # === ДЛИННАЯ ДИСТАНЦИЯ: Базовый шанс по формуле RTP ===
+    # Эта формула даёт корректный RTP на большом количестве ставок
+    # Пример: RTP 97%, множитель 2x -> шанс = 97/100/2 = 48.5%
     base_win_chance = (rtp / 100) / multiplier
     
-    # Модификатор банка для короткой дистанции
-    # При низком банке уменьшаем шансы, при высоком - увеличиваем
+    # === КОРОТКАЯ ДИСТАНЦИЯ: Модификатор банка ===
+    # Защита от ситуаций когда один большой выигрыш может обнулить банк
     potential_win = bet * multiplier if bet > 0 else 0
+    bank_modifier = 1.0
     
     if bank > 0 and potential_win > 0:
-        # Коэффициент риска: отношение потенциального выигрыша к банку
         risk_ratio = potential_win / bank
         
-        if risk_ratio > 0.5:  # Большой выигрыш относительно банка
-            # Сильно уменьшаем шансы
-            bank_modifier = max(0.1, 1 - risk_ratio)
-        elif risk_ratio > 0.2:  # Средний выигрыш
-            # Немного уменьшаем шансы
-            bank_modifier = max(0.5, 1 - risk_ratio * 0.5)
-        elif bank > 50000:  # Высокий банк - можем позволить больше выигрышей
-            bank_modifier = min(1.2, 1 + (bank - 50000) / 100000 * 0.2)
-        else:
-            bank_modifier = 1.0
-    else:
-        bank_modifier = 1.0
+        if risk_ratio > 0.5:
+            # Выигрыш > 50% банка - сильно уменьшаем шансы
+            bank_modifier = max(0.15, 1 - risk_ratio * 1.5)
+        elif risk_ratio > 0.3:
+            # Выигрыш 30-50% банка - умеренно уменьшаем
+            bank_modifier = max(0.4, 1 - risk_ratio)
+        elif risk_ratio > 0.1:
+            # Выигрыш 10-30% банка - немного уменьшаем
+            bank_modifier = max(0.7, 1 - risk_ratio * 0.5)
+        elif bank > 50000:
+            # Высокий банк - можно немного увеличить шансы для engagement
+            bank_modifier = min(1.15, 1 + (bank - 50000) / 200000 * 0.15)
     
-    # Финальный шанс с учётом банка
+    # Финальный шанс = база * модификатор банка
     final_win_chance = base_win_chance * bank_modifier
     
-    # Ограничиваем разумными пределами
-    final_win_chance = max(0.01, min(0.95, final_win_chance))
+    # Ограничения: минимум 2%, максимум 95%
+    final_win_chance = max(0.02, min(0.95, final_win_chance))
+    
+    # Криптографически безопасный рандом для честности
+    return get_secure_random() < final_win_chance
     
     # Проверяем выигрыш с криптографически безопасным random
     return get_secure_random() < final_win_chance

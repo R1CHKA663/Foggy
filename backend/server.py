@@ -1139,9 +1139,7 @@ async def dice_play(request: Request, user: dict = Depends(get_current_user), _=
     multiplier = round(99 / chance, 2)
     potential_win = round_money(bet * multiplier)
     
-    # RTP determines if player wins
-    # Formula: win_chance = (RTP/100) / multiplier
-    # This gives correct RTP on long distance
+    # RTP determines if player wins with bank modifier for short-term balance
     bank = settings.get("dice_bank", 10000)
     
     if user.get("is_youtuber"):
@@ -1149,7 +1147,7 @@ async def dice_play(request: Request, user: dict = Depends(get_current_user), _=
     elif potential_win - bet > bank:
         is_win = False  # Bank protection
     else:
-        is_win = should_player_win(rtp, user, multiplier, "dice")
+        is_win = should_player_win(rtp, user, multiplier, "dice", bank, bet)
     
     # Generate roll based on result
     if is_win:
@@ -1181,7 +1179,7 @@ async def dice_play(request: Request, user: dict = Depends(get_current_user), _=
     # Track RTP statistics for Dice
     await track_rtp_stat("dice", bet, win if win > 0 else 0)
     
-    # Check if cashback should be disabled (after loss)
+    # Check if wager should be auto-reset (after loss)
     if not is_win:
         await check_and_disable_cashback(user["id"])
     

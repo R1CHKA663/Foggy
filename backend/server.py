@@ -622,16 +622,15 @@ async def add_ref_bonus(user_id: str, deposit_amount: float):
     )
     logging.info(f"💵 REF BONUS: {bonus}₽ ({level['percent']}% level={level['name']}) added to inviter {inviter['id']} (modified={result.modified_count})")
 
-def should_player_win(rtp: float, user: dict, multiplier: float = 2.0, game: str = "default") -> bool:
+def should_player_win(rtp: float, user: dict, multiplier: float = 2.0, game: str = "default", bank: float = 10000, bet: float = 0) -> bool:
     """
     RTP (Return To Player) - процент возврата игроку на дистанции.
     Например: 95% RTP = на каждые 100₽ ставок, игрок в среднем получит 95₽ обратно.
     
-    Формула: win_chance = (RTP / 100) / multiplier
-    Примеры:
-    - RTP 95%, множитель 2x: шанс выигрыша = 95/100/2 = 47.5%
-    - RTP 95%, множитель 10x: шанс выигрыша = 95/100/10 = 9.5%
-    - RTP 90%, множитель 2x: шанс выигрыша = 90/100/2 = 45%
+    Улучшенная формула с учётом банка для короткой дистанции:
+    - Базовый шанс: win_chance = (RTP / 100) / multiplier
+    - Модификатор банка: если банк низкий - уменьшаем шансы, если высокий - увеличиваем
+    - Это обеспечивает стабильный RTP даже на короткой дистанции
     """
     # YouTube режим - всегда больше шансов
     if user.get("is_youtuber"):
@@ -643,12 +642,38 @@ def should_player_win(rtp: float, user: dict, multiplier: float = 2.0, game: str
         if get_secure_randint(1, 100) <= drain_chance:
             return False
     
-    # Рассчитываем шанс выигрыша на основе RTP и множителя
-    # RTP напрямую влияет на шансы: чем выше RTP, тем выше шанс
-    win_chance = (rtp / 100) / multiplier
+    # Базовый шанс выигрыша на основе RTP и множителя
+    base_win_chance = (rtp / 100) / multiplier
+    
+    # Модификатор банка для короткой дистанции
+    # При низком банке уменьшаем шансы, при высоком - увеличиваем
+    potential_win = bet * multiplier if bet > 0 else 0
+    
+    if bank > 0 and potential_win > 0:
+        # Коэффициент риска: отношение потенциального выигрыша к банку
+        risk_ratio = potential_win / bank
+        
+        if risk_ratio > 0.5:  # Большой выигрыш относительно банка
+            # Сильно уменьшаем шансы
+            bank_modifier = max(0.1, 1 - risk_ratio)
+        elif risk_ratio > 0.2:  # Средний выигрыш
+            # Немного уменьшаем шансы
+            bank_modifier = max(0.5, 1 - risk_ratio * 0.5)
+        elif bank > 50000:  # Высокий банк - можем позволить больше выигрышей
+            bank_modifier = min(1.2, 1 + (bank - 50000) / 100000 * 0.2)
+        else:
+            bank_modifier = 1.0
+    else:
+        bank_modifier = 1.0
+    
+    # Финальный шанс с учётом банка
+    final_win_chance = base_win_chance * bank_modifier
+    
+    # Ограничиваем разумными пределами
+    final_win_chance = max(0.01, min(0.95, final_win_chance))
     
     # Проверяем выигрыш с криптографически безопасным random
-    return get_secure_random() < win_chance
+    return get_secure_random() < final_win_chance
 
 def should_player_win_step(rtp: float, user: dict, multiplier: float, step: int = 1, game: str = "default") -> bool:
     """

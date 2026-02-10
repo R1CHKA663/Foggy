@@ -1230,14 +1230,20 @@ async def bubbles_play(request: Request, user: dict = Depends(get_current_user),
     
     settings = await get_settings()
     rtp = settings.get("bubbles_rtp", 97)
+    bank = settings.get("bubbles_bank", 10000)
     
-    # RTP-based result generation - lower multipliers are more common
-    # Use exponential distribution for realistic bubble popping
-    base_mult = 1.0
+    # RTP-based result generation with bank modifier
+    potential_win = bet * target
     
-    # Check if player should win based on RTP
-    # Target multiplier is what player aims for
-    if user.get("is_youtuber") or should_player_win(rtp, user, target, "bubbles"):
+    # Check if player should win based on RTP with bank consideration
+    if user.get("is_youtuber"):
+        player_wins = True
+    elif potential_win - bet > bank:
+        player_wins = False  # Bank protection
+    else:
+        player_wins = should_player_win(rtp, user, target, "bubbles", bank, bet)
+    
+    if player_wins:
         # Player wins - bubble grows past target
         max_mult = target + random.uniform(0.1, min(5, target * 0.5))
     else:
@@ -1247,9 +1253,9 @@ async def bubbles_play(request: Request, user: dict = Depends(get_current_user),
         if r < 0.5:
             max_mult = random.uniform(1.0, 1.5)  # 50% chance: 1.0-1.5x
         elif r < 0.8:
-            max_mult = random.uniform(1.5, target * 0.5)  # 30% chance: 1.5-half of target
+            max_mult = random.uniform(1.5, max(1.6, target * 0.5))  # 30% chance
         else:
-            max_mult = random.uniform(target * 0.5, target - 0.01)  # 20% chance: close to target
+            max_mult = random.uniform(max(1.6, target * 0.5), target - 0.01)  # 20% chance: close to target
     
     is_win = max_mult >= target
     result_mult = round(max_mult, 2)
@@ -1269,10 +1275,10 @@ async def bubbles_play(request: Request, user: dict = Depends(get_current_user),
     # Decrease wager properly (not below 0)
     await decrease_wager(user["id"], bet)
     
-    # Track RTP statistics for Bubbles (track net result, not gross win)
+    # Track RTP statistics for Bubbles
     await track_rtp_stat("bubbles", bet, win)
     
-    # Check if cashback should be disabled (after loss)
+    # Check if wager should be auto-reset (after loss)
     if not is_win:
         await check_and_disable_cashback(user["id"])
     

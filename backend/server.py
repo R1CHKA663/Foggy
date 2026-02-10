@@ -1956,10 +1956,17 @@ async def x100_play(request: Request, user: dict = Depends(get_current_user), _=
     
     settings = await get_settings()
     rtp = settings.get("x100_rtp", 97)
+    bank = settings.get("x100_bank", 10000) if "x100_bank" in settings else 10000
     
-    # First determine if player should win based on RTP
-    # Use selected coefficient as multiplier for RTP calculation
-    player_wins = user.get("is_youtuber") or should_player_win(rtp, user, selected_coef, "x100")
+    # First determine if player should win based on RTP with bank modifier
+    potential_win = bet * selected_coef
+    
+    if user.get("is_youtuber"):
+        player_wins = True
+    elif potential_win - bet > bank:
+        player_wins = False  # Bank protection
+    else:
+        player_wins = should_player_win(rtp, user, selected_coef, "x100", bank, bet)
     
     if player_wins:
         # Find all positions with player's selected coefficient
@@ -1991,6 +1998,10 @@ async def x100_play(request: Request, user: dict = Depends(get_current_user), _=
     
     # Track RTP statistics for X100
     await track_rtp_stat("x100", bet, win if is_win else 0)
+    
+    # Check if wager should be auto-reset (after loss)
+    if not is_win:
+        await check_and_disable_cashback(user["id"])
     
     # Save game to history
     await db.x100_games.insert_one({

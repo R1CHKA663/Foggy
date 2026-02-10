@@ -1586,25 +1586,35 @@ async def crash_bet(request: Request, user: dict = Depends(get_current_user), _=
     
     settings = await get_settings()
     rtp = settings.get("crash_rtp", 97)
+    bank = settings.get("crash_bank", 10000) if "crash_bank" in settings else 10000
     
     # Generate crash point using cryptographically secure RNG
     # Formula based on house edge - lower RTP = more crashes at low multipliers
     house_edge = (100 - rtp) / 100  # e.g., 3% for RTP 97%, 20% for RTP 80%
     
+    # Bank modifier for short-term balance
+    bank_modifier = 1.0
+    if bank < 5000:
+        bank_modifier = max(0.5, bank / 10000)  # Lower crash points when bank is low
+    elif bank > 50000:
+        bank_modifier = min(1.3, 1 + (bank - 50000) / 100000 * 0.3)  # Higher crash points when bank is high
+    
     r = get_secure_random()
     
-    # With probability = house_edge, instant crash at 1.00x
-    if r < house_edge:
+    # With probability = house_edge * (1/bank_modifier), instant crash at 1.00x
+    instant_crash_prob = house_edge * (1 / bank_modifier)
+    instant_crash_prob = max(0.01, min(0.3, instant_crash_prob))  # Limit between 1% and 30%
+    
+    if r < instant_crash_prob:
         crash_point = 1.0
     else:
-        # Exponential distribution - lower crash points are more likely
-        # Formula: crash_point = 1 / (1 - adjusted_random)
-        # adjusted_random is scaled to [0, 0.99] to prevent infinity
-        adjusted_r = (r - house_edge) / (1 - house_edge)
+        # Exponential distribution with bank modifier
+        adjusted_r = (r - instant_crash_prob) / (1 - instant_crash_prob)
         
-        # Scale by RTP factor to make lower RTP = lower crash points
-        rtp_factor = rtp / 100
-        max_random = 0.99 * rtp_factor  # Lower RTP = lower max random = lower crash points
+        # Scale by RTP factor and bank modifier
+        rtp_factor = (rtp / 100) * bank_modifier
+        max_random = 0.99 * rtp_factor
+        max_random = max(0.5, min(0.99, max_random))
         
         crash_point = 1.0 / (1 - adjusted_r * max_random)
     
@@ -1623,6 +1633,17 @@ async def crash_bet(request: Request, user: dict = Depends(get_current_user), _=
         "win": 0,
         "created_at": datetime.now(timezone.utc).isoformat()
     })
+    
+    # Get updated balance
+    user_data = await db.users.find_one({"id": user["id"]}, {"_id": 0, "balance": 1})
+    
+    # SECURITY: Do NOT send crash_point to client - it's revealed only after game ends
+    return {
+        "success": True,
+        "bet_id": crash_bet_id,
+        "balance": user_data["balance"],
+        "message": "Ставка принята! Нажмите 'Забрать' во время полёта"
+    }
     
     # Get updated balance
     user_data = await db.users.find_one({"id": user["id"]}, {"_id": 0, "balance": 1})

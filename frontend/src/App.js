@@ -1888,17 +1888,17 @@ const Wallet = () => {
               </p>
             )}
             
-            {user?.wager > 0 && !isDemo && (
+            {user?.wager > 0 && user?.promo_balance > 0 && !isDemo && (
               <p className="wallet-warning">
                 <i className="fa-solid fa-exclamation-triangle"></i> 
-                Отыграйте вейджер: {user.wager?.toFixed(2)}₽
+                Вейджер на промо-баланс: {user.wager?.toFixed(2)}₽ (депозитные средства доступны для вывода)
               </p>
             )}
             
             <button 
               className="btn-submit" 
               onClick={createWithdraw} 
-              disabled={loading || amount < 150 || user?.wager > 0 || isDemo}
+              disabled={loading || amount < 150 || isDemo}
               data-testid="withdraw-submit"
             >
               {loading ? <i className="fa-solid fa-spinner fa-spin"></i> : 

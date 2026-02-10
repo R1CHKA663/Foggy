@@ -2187,7 +2187,7 @@ async def ref_withdraw(user: dict = Depends(get_current_user)):
     # Check if user has deposit this month
     has_deposit = await check_user_has_deposit_this_month(user["id"])
     if not has_deposit:
-        raise HTTPException(status_code=400, detail="Для вывода бонусов необходим хотя бы один депозит за текущий месяц (минимум 150₽)")
+        raise HTTPException(status_code=400, detail="Для вывода бонусов необходим хотя бы один депозит за последнюю неделю (минимум 150₽)")
     
     if user["income"] < 150:
         raise HTTPException(status_code=400, detail="Минимум для вывода - 150 рублей")
@@ -2230,7 +2230,7 @@ async def claim_raceback(user: dict = Depends(get_current_user)):
     # Check if user has deposit this month
     has_deposit = await check_user_has_deposit_this_month(user["id"])
     if not has_deposit:
-        raise HTTPException(status_code=400, detail="Для получения кешбэка необходим хотя бы один депозит за текущий месяц (минимум 150₽)")
+        raise HTTPException(status_code=400, detail="Для получения кешбэка необходим хотя бы один депозит за последнюю неделю (минимум 150₽)")
     
     if user["balance"] > 0:
         raise HTTPException(status_code=400, detail="Кешбэк доступен только при нулевом балансе")
@@ -2317,7 +2317,7 @@ async def claim_daily_bonus(user: dict = Depends(get_current_user)):
     # Check if user has deposit this month
     has_deposit = await check_user_has_deposit_this_month(user["id"])
     if not has_deposit:
-        raise HTTPException(status_code=400, detail="Для получения ежедневного бонуса необходим хотя бы один депозит за текущий месяц (минимум 150₽)")
+        raise HTTPException(status_code=400, detail="Для получения ежедневного бонуса необходим хотя бы один депозит за последнюю неделю (минимум 150₽)")
     
     last_claim = user.get("last_daily_claim")
     streak = user.get("daily_streak", 0)
@@ -2515,7 +2515,7 @@ async def claim_achievement(achievement_id: str, user: dict = Depends(get_curren
     # Check if user has deposit this month
     has_deposit = await check_user_has_deposit_this_month(user["id"])
     if not has_deposit:
-        raise HTTPException(status_code=400, detail="Для получения награды за достижение необходим хотя бы один депозит за текущий месяц (минимум 150₽)")
+        raise HTTPException(status_code=400, detail="Для получения награды за достижение необходим хотя бы один депозит за последнюю неделю (минимум 150₽)")
     
     if achievement_id not in ACHIEVEMENTS:
         raise HTTPException(status_code=404, detail="Достижение не найдено")
@@ -2682,7 +2682,7 @@ async def claim_daily_task(task_id: str, user: dict = Depends(get_current_user))
     # Check if user has deposit this month
     has_deposit = await check_user_has_deposit_this_month(user["id"])
     if not has_deposit:
-        raise HTTPException(status_code=400, detail="Для получения награды за задание необходим хотя бы один депозит за текущий месяц (минимум 150₽)")
+        raise HTTPException(status_code=400, detail="Для получения награды за задание необходим хотя бы один депозит за последнюю неделю (минимум 150₽)")
     
     if task_id not in DAILY_TASKS:
         raise HTTPException(status_code=404, detail="Задание не найдено")
@@ -4509,7 +4509,7 @@ async def create_withdraw(request: Request, user: dict = Depends(get_current_use
     # Check if user has deposit this month (minimum 150₽)
     has_deposit = await check_user_has_deposit_this_month(user["id"])
     if not has_deposit:
-        raise HTTPException(status_code=400, detail="Для вывода необходим хотя бы один депозит за текущий месяц (минимум 150₽)")
+        raise HTTPException(status_code=400, detail="Для вывода необходим хотя бы один депозит за последнюю неделю (минимум 150₽)")
     
     if not wallet:
         raise HTTPException(status_code=400, detail="Введите реквизиты для вывода")

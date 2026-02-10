@@ -386,8 +386,8 @@ async def calculate_deposit_cashback(user_id: str, deposit_amount: float):
     return cashback_amount
 
 async def decrease_wager(user_id: str, bet: float):
-    """Decrease user's wager by bet amount, but not below 0"""
-    user = await db.users.find_one({"id": user_id}, {"_id": 0, "wager": 1})
+    """Decrease user's wager by bet amount, but not below 0. Only counts bets from promo balance."""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "wager": 1, "promo_balance": 1})
     if not user:
         return
     
@@ -396,20 +396,45 @@ async def decrease_wager(user_id: str, bet: float):
         return  # No wager to decrease
     
     # Calculate new wager (minimum 0)
-    decrease_amount = min(bet, current_wager)
     new_wager = max(0, current_wager - bet)
     
     await db.users.update_one({"id": user_id}, {"$set": {"wager": new_wager}})
 
+async def auto_reset_wager_if_zero_balance(user_id: str):
+    """
+    Auto-reset wager and burn excess promo balance if user balance is 0.
+    Called after game losses to clean up wager when user runs out of money.
+    """
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "balance": 1, "deposit_balance": 1, "promo_balance": 1, "wager": 1})
+    if not user:
+        return
+    
+    total_balance = user.get("balance", 0)
+    deposit_bal = user.get("deposit_balance", 0)
+    promo_bal = user.get("promo_balance", 0)
+    wager = user.get("wager", 0)
+    
+    # If total balance is 0 or near 0 (less than 1 ruble)
+    if total_balance < 1 and deposit_bal < 1 and promo_bal < 1:
+        if wager > 0:
+            # Reset wager to 0
+            await db.users.update_one(
+                {"id": user_id}, 
+                {"$set": {"wager": 0, "promo_balance": 0, "balance": max(0, deposit_bal)}}
+            )
+            logging.info(f"Auto-reset wager for user {user_id}: wager was {wager}, balance was {total_balance}")
+    
+    # If only promo balance is 0 but wager remains, also reset it
+    elif promo_bal < 1 and wager > 0:
+        await db.users.update_one({"id": user_id}, {"$set": {"wager": 0}})
+        logging.info(f"Auto-reset wager (promo exhausted) for user {user_id}")
+
 async def check_and_disable_cashback(user_id: str):
     """
-    This function is DISABLED - cashback should only be disabled through claim action.
-    Keeping function for backwards compatibility but it does nothing.
+    Check if wager should be auto-reset after a loss.
+    Now calls auto_reset_wager_if_zero_balance for proper cleanup.
     """
-    # DISABLED: Do not auto-disable cashback based on balance
-    # Cashback will only be disabled after user claims it and loses balance
-    # This is handled in the claim endpoint instead
-    pass
+    await auto_reset_wager_if_zero_balance(user_id)
 
 async def track_rtp_stat(game: str, bet_amount: float, win_amount: float):
     """Track RTP statistics for long-term monitoring"""

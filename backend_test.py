@@ -113,15 +113,10 @@ class EasyMoneyTester:
 
     def test_admin_auth(self):
         """Test admin authentication"""
-        # First, get demo token to create admin token
-        if not self.demo_token:
-            if not self.test_demo_auth():
-                return False
-
         success, response = self.run_test(
             "Admin Authentication",
             "POST",
-            "admin/auth",
+            "admin/login",
             200,
             data={"password": "ADMIn1@tim"}
         )

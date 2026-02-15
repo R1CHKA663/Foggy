@@ -79,3 +79,7 @@ agenthub/agents/youtube/db
 # Mobile development
 android-sdk/ temp_repo/.git/objects/pack/pack-8f3737be781be44723caca70a39c4ca6a5fce387.pack
 temp_repo/.git/objects/pack/pack-8f3737be781be44723caca70a39c4ca6a5fce387.pack
+-e 
+# Environment files
+*.env
+*.env.*
